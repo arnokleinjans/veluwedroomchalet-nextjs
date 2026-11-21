@@ -821,6 +821,17 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                         style={{ marginLeft: "10px", verticalAlign: "middle", width: "26px", height: "26px", borderRadius: "50%", border: `1px solid ${voyando.stand.gelukt === false ? "#d9534f" : "#cfdcb8"}`, backgroundColor: voyando.stand.gelukt === false ? "#fde8e6" : "white", cursor: "pointer", padding: 0, fontSize: "0.85rem", lineHeight: 1 }}
                                     >{voyando.stand.gelukt === false ? "⚠️" : "🕘"}</button>
                                 )}
+                                {bookings.some(b => (b as any).isTest) && (
+                                    <a
+                                        href={`/b/${bookings.find(b => (b as any).isTest)!.id}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        aria-label="Testgast"
+                                        title="Gast-app van de testgast openen"
+                                        onClick={e => e.stopPropagation()}
+                                        style={{ marginLeft: "8px", verticalAlign: "middle", display: "inline-flex", alignItems: "center", justifyContent: "center", width: "26px", height: "26px", borderRadius: "50%", border: "1px solid #cfdcb8", backgroundColor: "white", fontSize: "0.85rem", lineHeight: 1, textDecoration: "none", boxSizing: "border-box" }}
+                                    >🧪</a>
+                                )}
                             </summary>
                             <div style={{ marginTop: "15px" }}>
                                 {voyando && !voyando.actief && <p style={{ fontSize: "0.9rem", color: "#666", marginBottom: "15px" }}>Genereer unieke links voor elke boeking zodat gasten direct begroet worden met hun eigen vertrekdata.</p>}
@@ -858,7 +869,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                 )}
 
                                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                                    {[...bookings].sort((a, b) => (((b as any).isTest ? 1 : 0) - ((a as any).isTest ? 1 : 0)) || a.checkOut.localeCompare(b.checkOut)).filter(b => verblijvenVanGast ? verblijvenVanGast.has(b.id) : (kanaalFilter || annuleringFilter) ? pastBijLabelFilter(b) && (bookingFilter === "alle" || (new Date(b.checkOut + "T12:00:00") < new Date()) === (bookingFilter === "verlopen")) : ((b as any).isTest || bookingFilter === "alle" || (new Date(b.checkOut + "T12:00:00") < new Date()) === (bookingFilter === "verlopen"))).filter(b => { const q = bookingSearch.trim().toLowerCase(); return !!verblijvenVanGast || (b as any).isTest || !q || b.guestName.toLowerCase().includes(q) || b.id.toLowerCase().includes(q); }).map((booking) => {
+                                    {bookings.filter(b => !(b as any).isTest).sort((a, b) => (((b as any).isTest ? 1 : 0) - ((a as any).isTest ? 1 : 0)) || a.checkOut.localeCompare(b.checkOut)).filter(b => verblijvenVanGast ? verblijvenVanGast.has(b.id) : (kanaalFilter || annuleringFilter) ? pastBijLabelFilter(b) && (bookingFilter === "alle" || (new Date(b.checkOut + "T12:00:00") < new Date()) === (bookingFilter === "verlopen")) : ((b as any).isTest || bookingFilter === "alle" || (new Date(b.checkOut + "T12:00:00") < new Date()) === (bookingFilter === "verlopen"))).filter(b => { const q = bookingSearch.trim().toLowerCase(); return !!verblijvenVanGast || (b as any).isTest || !q || b.guestName.toLowerCase().includes(q) || b.id.toLowerCase().includes(q); }).map((booking) => {
                                         const shareUrl = `${window.location.origin}/b/${booking.id}`;
                                         const isEditing = editingId === booking.id;
                                         const isTestBooking = !!(booking as any).isTest;
