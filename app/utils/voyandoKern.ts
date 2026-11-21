@@ -91,10 +91,14 @@ export function naamVan(gast: any): string {
 }
 
 // Booking.com geeft een doorstuuradres en Airbnb een plaatshouder; alleen een echt adres is bruikbaar.
+// Voyando geeft bij Booking.com soms "***" of een doorstuuradres in plaats van een e-mailadres.
+const echteMail = (e: any) => {
+    const m = String(e || "").trim().toLowerCase();
+    return /^[^\s@*]+@[^\s@*]+\.[a-z]{2,}$/.test(m) && !/@(guest\.booking\.com|no-email\.voyando\.com)$/.test(m) ? m : "";
+};
+
 export function gastVan(gast: any): Gast {
-    const email = String(gast?.email || "").trim();
-    const echt = email && !/@(guest\.booking\.com|no-email\.voyando\.com)$/i.test(email);
-    return { naam: naamVan(gast), telefoon: String(gast?.telefoon ?? gast?.telephone ?? "").trim(), email: echt ? email : "" };
+    return { naam: naamVan(gast), telefoon: String(gast?.telefoon ?? gast?.telephone ?? "").trim(), email: echteMail(gast?.email) };
 }
 
 export function momentVan(v: VoyandoBoeking, gast?: Partial<Gast>): VoyandoMoment {
@@ -270,7 +274,7 @@ export function voegSamen(bestaand: any[], voyando: VoyandoBoeking[], gasten: Ma
 export function voorinvulling(b: any): { aantalPersonen: number; telefoon: string; email: string } | null {
     const m: VoyandoMoment | undefined = b?.voyando;
     if (!m || b.nachtregistratie) return null;
-    return { aantalPersonen: (m.volwassenen || 0) + (m.kinderen || 0) + (m.babys || 0), telefoon: m.telefoon || "", email: m.email || "" };
+    return { aantalPersonen: (m.volwassenen || 0) + (m.kinderen || 0) + (m.babys || 0), telefoon: /\d/.test(m.telefoon || "") ? m.telefoon! : "", email: echteMail(m.email) };
 }
 
 const telKern = (t: any) => String(t || "").replace(/\D/g, "").slice(-9);
@@ -278,7 +282,7 @@ const naamKern = (n: any) => String(n || "").toLowerCase().replace(/[^a-zà-ÿ ]
 
 function kenmerken(b: any) {
     const tel = [b.voyando?.telefoon, b.nachtregistratie?.telefoon].map(telKern).filter(t => t.length === 9);
-    const mail = [b.voyando?.email, b.nachtregistratie?.email].map(e => String(e || "").trim().toLowerCase()).filter(Boolean);
+    const mail = [b.voyando?.email, b.nachtregistratie?.email].map(echteMail).filter(Boolean);
     const naam = [b.voyando?.naam, b.nachtregistratie?.huurderNaam, b.guestName].map(naamKern).filter(n => n.split(" ").length >= 2);
     return { tel, mail, naam };
 }
