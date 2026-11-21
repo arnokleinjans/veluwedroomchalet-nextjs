@@ -968,3 +968,10 @@ h3 {
         display: none;
     }
 }
+
+@media (max-width: 600px) {
+  .beurt-rij { display: flex !important; flex-wrap: wrap; gap: 6px 8px !important; }
+  .beurt-rij > .beurt-naam { flex: 0 0 calc(100% - 140px); min-width: 0; }
+  .beurt-rij > :nth-child(4) { margin-left: 22px; }
+  .beurt-rij > :last-child { margin-left: auto; }
+}

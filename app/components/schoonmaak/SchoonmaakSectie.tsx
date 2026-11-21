@@ -22,10 +22,16 @@ const groeneKnop: React.CSSProperties = { backgroundColor: "#4A5D23", color: "wh
 const grijzeKnop: React.CSSProperties = { backgroundColor: "#e0e0e0", color: "#333", border: "none", borderRadius: "4px", padding: "5px 10px", cursor: "pointer", fontSize: "0.8rem" };
 
 type Periode = "komend" | "afgelopen" | "alles";
-type Betaling = "alle" | "tebetalen" | "betaald";
+type Betaling = "alle" | "tebetalen" | "nietbetaald" | "betaald";
 type StatusKeuze = BeurtStatus | "alle" | "nietafgemeld";
 
 const PERIODES: Record<Periode, string> = { komend: "Komend", afgelopen: "Afgelopen", alles: "Alles" };
+const BETALING: Record<Exclude<Betaling, "alle">, { label: string; bg: string; color: string }> = {
+    betaald: { label: "Betaald", bg: "#dcfce7", color: "#166534" },
+    tebetalen: { label: "Te betalen", bg: "#fef3c7", color: "#92400e" },
+    nietbetaald: { label: "Niet betaald", bg: "#f0f0f0", color: "#888" },
+};
+const pil: React.CSSProperties = { fontSize: "0.72rem", padding: "3px 10px", borderRadius: "12px", fontWeight: "bold", cursor: "pointer", whiteSpace: "nowrap", border: "1px solid transparent", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" };
 
 function vandaagIso() {
     return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Amsterdam" }).format(new Date());
@@ -45,7 +51,19 @@ export function nietAfgemeld(b: BeurtMetContext, vandaag: string) {
     return gepland(b) && b.datum < vandaag;
 }
 
-const keuzeStijl: React.CSSProperties = { padding: "7px 10px", borderRadius: "8px", border: "1px solid #ddd", fontSize: "0.85rem", backgroundColor: "white", cursor: "pointer" };
+function betalingVan(b: BeurtMetContext): Exclude<Betaling, "alle"> | null {
+    if (b.status === "vervallen" || !b.schoonmakerId) return null;
+    return b.betaald ? "betaald" : teBetalen(b) ? "tebetalen" : "nietbetaald";
+}
+
+function FilterBalk({ kleur, bg, children, wis }: { kleur: string; bg: string; children: React.ReactNode; wis: () => void }) {
+    return (
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px", padding: "8px 12px", borderRadius: "8px", backgroundColor: bg, color: kleur, fontSize: "0.85rem" }}>
+            <span style={{ flex: 1 }}>{children}</span>
+            <button onClick={wis} style={{ border: "none", background: "white", color: kleur, borderRadius: "14px", padding: "3px 10px", cursor: "pointer", fontSize: "0.8rem", fontWeight: "bold" }}>✕ Filter wissen</button>
+        </div>
+    );
+}
 
 export default function SchoonmaakSectie({ data, herlaad, toon }: {
     data: SchoonmaakData | null;
@@ -56,6 +74,7 @@ export default function SchoonmaakSectie({ data, herlaad, toon }: {
     const [status, setStatus] = useState<StatusKeuze>("alle");
     const [betaling, setBetaling] = useState<Betaling>("alle");
     const [wie, setWie] = useState<string>("alle");
+    const [zoek, setZoek] = useState("");
     const [openId, setOpenId] = useState<string | null>(null);
     const [nieuwOpen, setNieuwOpen] = useState(false);
     const [maand, setMaand] = useState(vandaagIso().slice(0, 7));
@@ -66,10 +85,13 @@ export default function SchoonmaakSectie({ data, herlaad, toon }: {
     const naamVan = (id?: string) => data.schoonmakers.find(s => s.id === id)?.naam;
 
     const inPeriode = (b: BeurtMetContext) => periode === "alles" || (periode === "komend" ? b.datum >= vandaag : b.datum < vandaag);
-    const inBetaling = (b: BeurtMetContext) => betaling === "alle" || (betaling === "betaald" ? b.betaald : teBetalen(b));
+    const inBetaling = (b: BeurtMetContext) => betaling === "alle" || betalingVan(b) === betaling;
     const vanWie = (b: BeurtMetContext) => wie === "alle" || (wie === "niemand" ? !b.schoonmakerId : b.schoonmakerId === wie);
-    const basis = data.beurten.filter(b => inPeriode(b) && inBetaling(b) && vanWie(b));
-    const gefilterd = basis.filter(b => status === "alle" || (status === "nietafgemeld" ? nietAfgemeld(b, vandaag) : b.status === status));
+    const inStatus = (b: BeurtMetContext) => status === "alle" || (status === "nietafgemeld" ? nietAfgemeld(b, vandaag) : b.status === status);
+    const q = zoek.trim().toLowerCase();
+    const inZoek = (b: BeurtMetContext) => !q || [b.gastNaam, b.omschrijving, b.bookingId, naamVan(b.schoonmakerId)].some(t => String(t || "").toLowerCase().includes(q));
+    const basis = data.beurten.filter(b => inBetaling(b) && vanWie(b) && inStatus(b) && inZoek(b));
+    const gefilterd = basis.filter(inPeriode);
     const lijst = periode === "komend" ? gefilterd : [...gefilterd].reverse();
 
     const zonderKomend = data.beurten.filter(b => b.datum >= vandaag && b.status === "open").length;
@@ -80,9 +102,11 @@ export default function SchoonmaakSectie({ data, herlaad, toon }: {
     const openBedrag = openstaand.reduce((t, b) => t + (b.bedrag || 0), 0);
 
     const zet = (p: Periode, st: StatusKeuze, bet: Betaling, w = "alle") => {
-        setPeriode(p); setStatus(st); setBetaling(bet); setWie(w); setOpenId(null);
+        setPeriode(p); setStatus(st); setBetaling(bet); setWie(w); setZoek(""); setOpenId(null);
     };
-    const standaard = periode === "komend" && status === "alle" && betaling === "alle" && wie === "alle";
+    const standaard = periode === "komend" && status === "alle" && betaling === "alle" && wie === "alle" && !q;
+    const telPeriode = (p: Periode) => basis.filter(b => p === "alles" || (p === "komend" ? b.datum >= vandaag : b.datum < vandaag)).length;
+    const statusKleur = status === "alle" ? null : status === "nietafgemeld" ? { label: "Niet afgemeld", bg: "#dbeafe", color: "#1e40af" } : STATUS_LABEL[status];
 
     const aandacht = [
         zonderKomend > 0 && { tekst: `${zonderKomend} zonder schoonmaakster`, kleur: "#b91c1c", bg: "#fee2e2", klik: () => zet("komend", "open", "alle") },
@@ -94,8 +118,8 @@ export default function SchoonmaakSectie({ data, herlaad, toon }: {
 
     return (
         <div style={{ marginTop: "15px" }}>
-            <div style={{ display: "flex", gap: "12px", alignItems: "flex-start", marginBottom: "14px" }}>
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", flex: 1, minWidth: 0 }}>
+            <div style={{ display: "flex", gap: "12px", alignItems: "flex-end", marginBottom: "14px", flexWrap: "wrap-reverse" }}>
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", flex: "1 1 260px", minWidth: 0 }}>
                 <span style={{ fontSize: "0.82rem", color: "#666", fontWeight: "bold" }}>Aandacht:</span>
                 {aandacht.length === 0 && <span style={{ fontSize: "0.82rem", color: "#166534", backgroundColor: "#dcfce7", padding: "5px 12px", borderRadius: "20px", fontWeight: "bold" }}>✓ Alles is geregeld</span>}
                 {aandacht.map(a => (
@@ -105,40 +129,18 @@ export default function SchoonmaakSectie({ data, herlaad, toon }: {
                 <button onClick={() => { setNieuwOpen(true); setOpenId(null); }} style={{ ...groeneKnop, flexShrink: 0, whiteSpace: "nowrap" }}>+ Schoonmaak toevoegen</button>
             </div>
 
-            <div style={{ backgroundColor: "#f8f7f2", borderRadius: "10px", padding: "10px", marginBottom: "12px" }}>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-                    <div style={{ display: "flex", backgroundColor: "white", borderRadius: "8px", border: "1px solid #ddd", overflow: "hidden" }}>
-                        {(Object.keys(PERIODES) as Periode[]).map(p => (
-                            <button key={p} onClick={() => setPeriode(p)} style={{ padding: "7px 14px", border: "none", backgroundColor: periode === p ? "#4A5D23" : "white", color: periode === p ? "white" : "#555", fontWeight: "bold", fontSize: "0.85rem", cursor: "pointer" }}>{PERIODES[p]}</button>
-                        ))}
-                    </div>
-                    <select value={wie} onChange={e => setWie(e.target.value)} style={keuzeStijl} aria-label="Schoonmaakster">
-                        <option value="alle">Alle schoonmaaksters</option>
-                        <option value="niemand">Nog niemand</option>
-                        {data.schoonmakers.map(s => <option key={s.id} value={s.id}>{s.naam}</option>)}
-                    </select>
-                    <select value={betaling} onChange={e => setBetaling(e.target.value as Betaling)} style={keuzeStijl} aria-label="Betaling">
-                        <option value="alle">Betaald en onbetaald</option>
-                        <option value="tebetalen">Nog te betalen</option>
-                        <option value="betaald">Betaald</option>
-                    </select>
-                </div>
-                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "10px" }}>
-                    {(["alle", ...Object.keys(STATUS_LABEL), ...(status === "nietafgemeld" ? ["nietafgemeld"] : [])] as StatusKeuze[]).map(st => {
-                        const aantal = st === "alle" ? basis.length : st === "nietafgemeld" ? basis.filter(b => nietAfgemeld(b, vandaag)).length : basis.filter(b => b.status === st).length;
-                        const actief = status === st;
-                        const kleur = st === "alle" ? { bg: "#eee", color: "#444" } : st === "nietafgemeld" ? { bg: "#dbeafe", color: "#1e40af" } : STATUS_LABEL[st];
-                        return (
-                            <button key={st} onClick={() => setStatus(st)} disabled={aantal === 0 && !actief} style={{ padding: "5px 12px", borderRadius: "20px", border: actief ? `2px solid ${kleur.color}` : "2px solid transparent", backgroundColor: actief ? kleur.bg : "white", color: kleur.color, fontSize: "0.8rem", fontWeight: "bold", cursor: aantal === 0 && !actief ? "default" : "pointer", opacity: aantal === 0 && !actief ? 0.4 : 1 }}>
-                                {st === "alle" ? "Alle statussen" : st === "nietafgemeld" ? "Niet afgemeld" : STATUS_LABEL[st].label} ({aantal})
-                            </button>
-                        );
-                    })}
-                </div>
-                <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "8px", visibility: standaard ? "hidden" : "visible" }}>
-                    <button onClick={() => zet("komend", "alle", "alle")} style={{ background: "none", border: "none", color: "#4A5D23", textDecoration: "underline", cursor: "pointer", fontSize: "0.82rem", padding: 0 }}>Filters wissen</button>
-                </div>
+            <div style={{ display: "flex", gap: "6px", marginBottom: "12px", flexWrap: "wrap", alignItems: "center" }}>
+                {(Object.keys(PERIODES) as Periode[]).map(p => (
+                    <button key={p} onClick={() => setPeriode(p)} style={{ padding: "6px 14px", borderRadius: "20px", border: periode === p ? "1px solid #4A5D23" : "1px solid #ddd", backgroundColor: periode === p ? "#4A5D23" : "white", color: periode === p ? "white" : "#666", fontSize: "0.82rem", fontWeight: "bold", cursor: "pointer" }}>
+                        {PERIODES[p]} ({telPeriode(p)})
+                    </button>
+                ))}
+                <input type="text" value={zoek} onChange={e => setZoek(e.target.value)} placeholder="🔍 Zoek op naam, omschrijving of schoonmaakster..." style={{ padding: "6px 12px", borderRadius: "20px", border: "1px solid #ddd", fontSize: "0.82rem", flex: "1 1 160px", minWidth: "140px" }} />
             </div>
+            {wie !== "alle" && <FilterBalk kleur="#4a5a70" bg="#eef2f7" wis={() => setWie("alle")}>{wie === "niemand" ? <>Alleen beurten <strong>zonder schoonmaakster</strong></> : <>Alleen beurten van <strong>{naamVan(wie)}</strong></>}</FilterBalk>}
+            {statusKleur && <FilterBalk kleur={statusKleur.color} bg={statusKleur.bg} wis={() => setStatus("alle")}>Alleen beurten met status <strong>{statusKleur.label.toLowerCase()}</strong></FilterBalk>}
+            {betaling !== "alle" && <FilterBalk kleur={BETALING[betaling].color} bg={BETALING[betaling].bg} wis={() => setBetaling("alle")}>Alleen beurten die <strong>{BETALING[betaling].label.toLowerCase()}</strong> zijn</FilterBalk>}
+            <div style={{ height: wie !== "alle" || statusKleur || betaling !== "alle" ? "4px" : 0 }} />
 
             {nieuwOpen && (
                 <BeurtPaneel schoonmakers={data.schoonmakers} boekingen={data.boekingen} instellingen={data.instellingen} onSaved={herlaad} onClose={() => setNieuwOpen(false)} toon={toon} />
@@ -148,23 +150,24 @@ export default function SchoonmaakSectie({ data, herlaad, toon }: {
                 {lijst.map(b => {
                     const st = STATUS_LABEL[b.status];
                     const isOpen = openId === b.id;
-                    const moetBetaald = teBetalen(b);
+                    const bet = betalingVan(b);
+                    const klik = (e: React.MouseEvent, doe: () => void) => { e.stopPropagation(); setOpenId(null); doe(); };
+                    const wieId = b.schoonmakerId || "niemand";
                     return (
                         <div key={b.id} style={{ padding: "10px 12px", backgroundColor: "white", borderRadius: "8px", border: b.status === "afgekeurd" ? "1px solid #f5b5b5" : isOpen ? "1px solid #4A5D23" : "1px solid #eee", opacity: b.status === "vervallen" && !isOpen ? 0.6 : 1 }}>
-                            <div onClick={() => setOpenId(isOpen ? null : b.id)} style={{ display: "grid", gridTemplateColumns: "14px 96px minmax(0, 1fr) 125px 100px 135px", gap: "10px", alignItems: "center", cursor: "pointer" }}>
+                            <div className="beurt-rij" onClick={() => setOpenId(isOpen ? null : b.id)} style={{ display: "grid", gridTemplateColumns: "14px 92px minmax(0, 1fr) 112px 104px 158px", gap: "10px", alignItems: "center", cursor: "pointer" }}>
                                 <span style={{ fontSize: "0.9rem", color: "#4A5D23", transform: isOpen ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>▶</span>
                                 <strong style={{ whiteSpace: "nowrap" }}>{formatDatumNL(b.datum)}</strong>
-                                <span style={{ color: "#444", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={b.gastNaam ? `Vertrek ${b.gastNaam}` : b.omschrijving}>
+                                <span className="beurt-naam" style={{ color: "#444", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={b.gastNaam ? `Vertrek ${b.gastNaam}` : b.omschrijving}>
                                     {!b.automatisch && <span style={{ fontSize: "0.68rem", backgroundColor: "#eef2e6", color: "#4A5D23", padding: "1px 6px", borderRadius: "8px", marginRight: "6px", fontWeight: "bold" }}>los</span>}
                                     {b.automatisch ? b.gastNaam : b.omschrijving || b.gastNaam || "Losse beurt"}
                                     {b.boekingVerwijderd && <span style={{ marginLeft: "6px", fontSize: "0.7rem", backgroundColor: "#fff7ed", color: "#9a3412", padding: "1px 6px", borderRadius: "8px" }}>boeking verwijderd</span>}
                                 </span>
-                                <span style={{ color: b.schoonmakerId ? "#333" : "#aaa", fontSize: "0.85rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{naamVan(b.schoonmakerId) || "nog niemand"}</span>
-                                <span style={{ fontSize: "0.72rem", backgroundColor: st.bg, color: st.color, padding: "2px 8px", borderRadius: "10px", fontWeight: "bold", justifySelf: "start" }}>{st.label}</span>
+                                <button type="button" onClick={e => klik(e, () => setWie(wie === wieId ? "alle" : wieId))} title={wie === wieId ? "Filter uitzetten" : "Klik om te filteren op deze schoonmaakster"} style={{ ...pil, justifySelf: "start", backgroundColor: "#eef2f7", color: b.schoonmakerId ? "#4a5a70" : "#999", borderColor: wie === wieId ? "#4a5a70" : "transparent" }}>🧹 {naamVan(b.schoonmakerId) || "niemand"}</button>
+                                <button type="button" onClick={e => klik(e, () => setStatus(status === b.status ? "alle" : b.status))} title={status === b.status ? "Filter uitzetten" : "Klik om te filteren op deze status"} style={{ ...pil, justifySelf: "start", backgroundColor: st.bg, color: st.color, borderColor: status === b.status ? st.color : "transparent" }}>{st.label}</button>
                                 <span style={{ fontSize: "0.85rem", color: "#555", whiteSpace: "nowrap", display: "flex", gap: "6px", justifyContent: "flex-end", alignItems: "center" }}>
                                     {formatEuro(b.bedrag)}
-                                    {b.betaald && <span style={{ fontSize: "0.7rem", backgroundColor: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: "10px", fontWeight: "bold" }}>Betaald</span>}
-                                    {moetBetaald && <span style={{ fontSize: "0.7rem", backgroundColor: "#fef3c7", color: "#92400e", padding: "2px 8px", borderRadius: "10px", fontWeight: "bold" }}>Te betalen</span>}
+                                    {bet && <button type="button" onClick={e => klik(e, () => setBetaling(betaling === bet ? "alle" : bet))} title={betaling === bet ? "Filter uitzetten" : "Klik om te filteren"} style={{ ...pil, backgroundColor: BETALING[bet].bg, color: BETALING[bet].color, borderColor: betaling === bet ? BETALING[bet].color : "transparent" }}>{BETALING[bet].label}</button>}
                                 </span>
                             </div>
                             {isOpen && (

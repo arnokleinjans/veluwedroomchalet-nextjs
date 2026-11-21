@@ -193,6 +193,10 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
     const [bookingFilter, setBookingFilter] = useState<"nieuw" | "verlopen" | "alle">("nieuw");
     const [bookingSearch, setBookingSearch] = useState("");
     const [gastFilter, setGastFilter] = useState<string | null>(null);
+    const [kanaalFilter, setKanaalFilter] = useState<string | null>(null);
+    const [annuleringFilter, setAnnuleringFilter] = useState(false);
+    const isGeannuleerdeBoeking = (b: any) => !!b.geannuleerd || (!!b.voyando && b.voyando.status !== "accepted");
+    const pastBijLabelFilter = (b: any) => (!kanaalFilter || (!!b.voyando && kanaalNaam(b.voyando.kanaal) === kanaalFilter)) && (!annuleringFilter || isGeannuleerdeBoeking(b));
     const [staanplaats, setStaanplaats] = useState("");
     const [campingEmail, setCampingEmail] = useState("");
 
@@ -824,7 +828,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                 {/* Filter: nieuw / verlopen / alle */}
                                 <div style={{ display: "flex", gap: "6px", marginBottom: "12px", flexWrap: "wrap", alignItems: "center" }}>
                                     {(["nieuw", "verlopen", "alle"] as const).map(f => {
-                                        const echte = bookings.filter(b => !(b as any).isTest);
+                                        const echte = bookings.filter(b => !(b as any).isTest && pastBijLabelFilter(b));
                                         const count = f === "alle" ? echte.length : echte.filter(b => (new Date(b.checkOut + "T12:00:00") < new Date()) === (f === "verlopen")).length;
                                         return (
                                             <button key={f} onClick={() => setBookingFilter(f)} style={{ padding: "6px 14px", borderRadius: "20px", border: bookingFilter === f ? "1px solid #4A5D23" : "1px solid #ddd", backgroundColor: bookingFilter === f ? "#4A5D23" : "white", color: bookingFilter === f ? "white" : "#666", fontSize: "0.82rem", fontWeight: "bold", cursor: "pointer" }}>
@@ -840,9 +844,21 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                         <button onClick={() => setGastFilter(null)} style={{ border: "none", background: "white", color: "#5b21b6", borderRadius: "14px", padding: "3px 10px", cursor: "pointer", fontSize: "0.8rem", fontWeight: "bold" }}>✕ Filter wissen</button>
                                     </div>
                                 )}
+                                {!gastFilter && kanaalFilter && (
+                                    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px", padding: "8px 12px", borderRadius: "8px", backgroundColor: "#eef2f7", color: "#4a5a70", fontSize: "0.85rem" }}>
+                                        <span style={{ flex: 1 }}>Alleen boekingen via <strong>{kanaalFilter}</strong></span>
+                                        <button onClick={() => setKanaalFilter(null)} style={{ border: "none", background: "white", color: "#4a5a70", borderRadius: "14px", padding: "3px 10px", cursor: "pointer", fontSize: "0.8rem", fontWeight: "bold" }}>✕ Filter wissen</button>
+                                    </div>
+                                )}
+                                {!gastFilter && annuleringFilter && (
+                                    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px", padding: "8px 12px", borderRadius: "8px", backgroundColor: "#fde8e6", color: "#a3352a", fontSize: "0.85rem" }}>
+                                        <span style={{ flex: 1 }}>Alleen boekingen die <strong>geannuleerd zijn in Voyando</strong></span>
+                                        <button onClick={() => setAnnuleringFilter(false)} style={{ border: "none", background: "white", color: "#a3352a", borderRadius: "14px", padding: "3px 10px", cursor: "pointer", fontSize: "0.8rem", fontWeight: "bold" }}>✕ Filter wissen</button>
+                                    </div>
+                                )}
 
                                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                                    {[...bookings].sort((a, b) => (((b as any).isTest ? 1 : 0) - ((a as any).isTest ? 1 : 0)) || a.checkOut.localeCompare(b.checkOut)).filter(b => verblijvenVanGast ? verblijvenVanGast.has(b.id) : ((b as any).isTest || bookingFilter === "alle" || (new Date(b.checkOut + "T12:00:00") < new Date()) === (bookingFilter === "verlopen"))).filter(b => { const q = bookingSearch.trim().toLowerCase(); return !!verblijvenVanGast || (b as any).isTest || !q || b.guestName.toLowerCase().includes(q) || b.id.toLowerCase().includes(q); }).map((booking) => {
+                                    {[...bookings].sort((a, b) => (((b as any).isTest ? 1 : 0) - ((a as any).isTest ? 1 : 0)) || a.checkOut.localeCompare(b.checkOut)).filter(b => verblijvenVanGast ? verblijvenVanGast.has(b.id) : (kanaalFilter || annuleringFilter) ? pastBijLabelFilter(b) && (bookingFilter === "alle" || (new Date(b.checkOut + "T12:00:00") < new Date()) === (bookingFilter === "verlopen")) : ((b as any).isTest || bookingFilter === "alle" || (new Date(b.checkOut + "T12:00:00") < new Date()) === (bookingFilter === "verlopen"))).filter(b => { const q = bookingSearch.trim().toLowerCase(); return !!verblijvenVanGast || (b as any).isTest || !q || b.guestName.toLowerCase().includes(q) || b.id.toLowerCase().includes(q); }).map((booking) => {
                                         const shareUrl = `${window.location.origin}/b/${booking.id}`;
                                         const isEditing = editingId === booking.id;
                                         const isTestBooking = !!(booking as any).isTest;
@@ -917,9 +933,9 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                                     )}
                                                     {isExpired && !isEditing && <span style={{ ...labelKnop, cursor: "default", backgroundColor: "#f0f0f0", color: "#999", border: "1px solid transparent" }}>Verlopen</span>}
                                                     {isTestBooking && <span style={{ ...labelKnop, cursor: "default", backgroundColor: "#4A5D23", color: "white", border: "1px solid transparent" }}>🧪 Testboeking</span>}
-                                                    {voy && <span title={["Deze boeking komt uit Voyando", voy.babys ? `${voy.babys} baby${voy.babys > 1 ? "'s" : ""}: bedje klaarzetten` : "", voy.huisdieren ? `${voy.huisdieren} huisdier${voy.huisdieren > 1 ? "en" : ""}` : ""].filter(Boolean).join(" · ")} style={{ ...labelKnop, cursor: "default", backgroundColor: "#eef2f7", color: "#4a5a70", border: "1px solid transparent" }}>{kanaalNaam(voy.kanaal)}{personen ? ` · ${personen} pers.` : ""}{voy.babys ? ` · 👶${voy.babys > 1 ? "×" + voy.babys : ""}` : ""}{voy.huisdieren ? " · 🐾" : ""}</span>}
-                                                    {eerder.has(booking.id) && <button type="button" onClick={() => setGastFilter(gastFilter === booking.id ? null : booking.id)} title={"Klik voor alle verblijven van deze gast\n" + eerder.get(booking.id)!.map(e => `${e.guestName}: ${formatDatumNL(e.checkIn)} t/m ${formatDatumNL(e.checkOut)}`).join("\n")} style={{ ...labelKnop, cursor: "pointer", backgroundColor: "#ede9fe", color: "#5b21b6", border: gastFilter === booking.id ? "1px solid #5b21b6" : "1px solid transparent" }}>🔁 Was hier eerder · {eerder.get(booking.id)!.length === 1 ? formatDatumNL(eerder.get(booking.id)![0].checkIn).slice(3) : `${eerder.get(booking.id)!.length}×`}</button>}
-                                                    {isGeannuleerd && <span style={{ ...labelKnop, cursor: "default", backgroundColor: "#fde8e6", color: "#a3352a", border: "1px solid transparent" }}>Geannuleerd in Voyando</span>}
+                                                    {voy && <button type="button" onClick={() => { const k = kanaalNaam(voy.kanaal); setGastFilter(null); setKanaalFilter(kanaalFilter === k ? null : k); }} title={["Klik om te filteren op " + kanaalNaam(voy.kanaal), voy.babys ? `${voy.babys} baby${voy.babys > 1 ? "'s" : ""}: bedje klaarzetten` : "", voy.huisdieren ? `${voy.huisdieren} huisdier${voy.huisdieren > 1 ? "en" : ""}` : ""].filter(Boolean).join(" · ")} style={{ ...labelKnop, cursor: "pointer", backgroundColor: "#eef2f7", color: "#4a5a70", border: kanaalFilter === kanaalNaam(voy.kanaal) ? "1px solid #4a5a70" : "1px solid transparent" }}>{kanaalNaam(voy.kanaal)}{personen ? ` · ${personen} pers.` : ""}{voy.babys ? ` · 👶${voy.babys > 1 ? "×" + voy.babys : ""}` : ""}{voy.huisdieren ? " · 🐾" : ""}</button>}
+                                                    {eerder.has(booking.id) && <button type="button" onClick={() => { setKanaalFilter(null); setAnnuleringFilter(false); setGastFilter(gastFilter === booking.id ? null : booking.id); }} title={"Klik voor alle verblijven van deze gast\n" + eerder.get(booking.id)!.map(e => `${e.guestName}: ${formatDatumNL(e.checkIn)} t/m ${formatDatumNL(e.checkOut)}`).join("\n")} style={{ ...labelKnop, cursor: "pointer", backgroundColor: "#ede9fe", color: "#5b21b6", border: gastFilter === booking.id ? "1px solid #5b21b6" : "1px solid transparent" }}>🔁 Was hier eerder · {eerder.get(booking.id)!.length === 1 ? formatDatumNL(eerder.get(booking.id)![0].checkIn).slice(3) : `${eerder.get(booking.id)!.length}×`}</button>}
+                                                    {isGeannuleerd && <button type="button" onClick={() => { setGastFilter(null); setAnnuleringFilter(!annuleringFilter); }} title="Klik voor alle geannuleerde boekingen" style={{ ...labelKnop, cursor: "pointer", backgroundColor: "#fde8e6", color: "#a3352a", border: annuleringFilter ? "1px solid #a3352a" : "1px solid transparent" }}>Geannuleerd in Voyando</button>}
                                                     {afwijking && !isGeannuleerd && <button onClick={() => handleNeemOver(booking)} title="Klik om de datums uit Voyando over te nemen" style={{ ...labelKnop, backgroundColor: "#fef3c7", color: "#92400e", border: "1px solid #f0d58a" }}>⚠ Voyando: {formatDatumNL(voy.checkIn)} t/m {formatDatumNL(voy.checkOut)} · neem over</button>}
                                                     <a href={shareUrl} target="_blank" rel="noreferrer" title={shareUrl} style={{ marginLeft: "auto", fontSize: "0.78rem", color: isExpired ? "#bbb" : "#4A5D23", textDecoration: isExpired ? "line-through" : "none", whiteSpace: "nowrap" }}>/b/{booking.id} ↗</a>
                                                 </div>
