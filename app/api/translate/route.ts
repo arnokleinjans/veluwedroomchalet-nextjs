@@ -43,7 +43,7 @@ CRITICAL RULES:
 2. ONLY translate the textual content values.
 3. Do NOT translate URLs, image paths, widget codes, or standard identifiers/classes.
 4. Keep HTML tags exactly as they are.
-5. Keep placeholder variables like '@aankomst', '@vertrek', and '@naamgast' EXACTLY as is. Do not translate these tags.
+5. Keep placeholder variables like '@aankomst', '@vertrek', '@naamgast', '@voornaam' and '@link' EXACTLY as is. Do not translate these tags.
 6. Do NOT use gender-ambiguous constructs like "Liebe/r" or "Sehr geehrte/r". Always pick one natural, friendly form.
 7. Keep the Dutch word "slagboompas" as is: that is the name printed on the physical pass the guest receives.
 8. Make sure to return strictly valid JSON without any markdown formatting wrappers (like \`\`\`json).

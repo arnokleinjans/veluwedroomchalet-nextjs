@@ -5,8 +5,9 @@ import {
     updateGeneralInfo, addBooking, updateBooking, removeBooking, fetchAdminData,
     updateInsights, updateVideos, updateOmgevingWithAi,
     updateChatbotContext, updateTranslationsVoorTaal, updateExpiredPageContent,
-    verifyAdminPin, checkBeheerSessie, logoutBeheer
+    verifyAdminPin, checkBeheerSessie, logoutBeheer, leesWhatsappHerinneringen, markeerWhatsapp
 } from "../actions/adminActions";
+import { STANDAARD_WHATSAPP_TEKST, telefoonVan, waNummer, whatsappSjabloon, berichtTekst, waUrl } from "../utils/whatsappBericht";
 import NachtregistratieAdminPanel from "../components/NachtregistratieAdminPanel";
 import SchoonmaakSectie, { type SchoonmaakData } from "../components/schoonmaak/SchoonmaakSectie";
 import BeurtPaneel, { beurtPaneelOpen } from "../components/schoonmaak/BeurtPaneel";
@@ -199,19 +200,22 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
     const pastBijLabelFilter = (b: any) => (!kanaalFilter || (!!b.voyando && kanaalNaam(b.voyando.kanaal) === kanaalFilter)) && (!annuleringFilter || isGeannuleerdeBoeking(b));
     const [staanplaats, setStaanplaats] = useState("");
     const [campingEmail, setCampingEmail] = useState("");
+    const [whatsappTekst, setWhatsappTekst] = useState("");
+    const [whatsappVertaald, setWhatsappVertaald] = useState<Record<string, string>>({});
+    const [whatsappGestuurd, setWhatsappGestuurd] = useState<Record<string, string>>({});
 
     const [voyando, setVoyando] = useState<{ actief: boolean; stand: VoyandoStand } | null>(null);
     const [voyandoBezig, setVoyandoBezig] = useState(false);
     const [voyandoPopup, setVoyandoPopup] = useState(false);
     // Wat er in de inrichting is ingevuld, per opslagactie. "Alles Opslaan" staat er alleen als dit afwijkt van wat is opgeslagen.
     const huidig: Record<string, string> = useMemo(() => ({
-        algemeen: JSON.stringify([propName, hostName, phone, subtitle, headerImage, keyCode, staanplaats, campingEmail]),
+        algemeen: JSON.stringify([propName, hostName, phone, subtitle, headerImage, keyCode, staanplaats, campingEmail, whatsappTekst]),
         insights: JSON.stringify(insights),
         videos: JSON.stringify(videos),
         omgeving: JSON.stringify([omgeving, aiPrompt, aiMaxChars]),
         chatbot: JSON.stringify(chatbotContext),
         verlopen: JSON.stringify(expiredPageContent),
-    }), [propName, hostName, phone, subtitle, headerImage, keyCode, staanplaats, campingEmail, insights, videos, omgeving, aiPrompt, aiMaxChars, chatbotContext, expiredPageContent]);
+    }), [propName, hostName, phone, subtitle, headerImage, keyCode, staanplaats, campingEmail, whatsappTekst, insights, videos, omgeving, aiPrompt, aiMaxChars, chatbotContext, expiredPageContent]);
     const [opgeslagen, setOpgeslagen] = useState<Record<string, string> | null>(null);
     const [geladen, setGeladen] = useState(0);
     const huidigRef = useRef(huidig);
@@ -315,6 +319,8 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
             setBookings(data.bookings || []);
             setStaanplaats((data.property as any).staanplaats || "");
             setCampingEmail((data.property as any).campingEmail || "");
+            setWhatsappTekst((data.property as any).whatsappTekst || "");
+            setWhatsappVertaald(Object.fromEntries(Object.entries((data as any).translations || {}).map(([taal, t]: [string, any]) => [taal, t?.property?.whatsappTekst || ""])));
             setChatbotContext(data.chatbotContext || "");
             setExpiredPageContent((data as any).expiredPageContent || "");
             if ((data as any).aiPrompt) setAiPrompt((data as any).aiPrompt);
@@ -322,6 +328,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
             setGeladen(n => n + 1);
             haalVoyando();
         });
+        leesWhatsappHerinneringen().then(setWhatsappGestuurd).catch(() => {});
     };
 
     const handleLogin = async () => {
@@ -358,7 +365,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
 
     const vertaalEenTaal = async (code: string) => {
         const payload = {
-            property: { name: propName, subtitle, host: { name: hostName, phone } },
+            property: { name: propName, subtitle, host: { name: hostName, phone }, whatsappTekst: whatsappTekst.trim() || STANDAARD_WHATSAPP_TEKST },
             insights, videos, omgeving, expiredPageContent,
             talen: [code],
         };
@@ -385,6 +392,8 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
 
         const saveRes = await updateTranslationsVoorTaal(code, data[code]);
         if (!saveRes.success) throw new Error(saveRes.error || "opslaan mislukt");
+        const vertaaldeTekst = data[code]?.property?.whatsappTekst;
+        if (typeof vertaaldeTekst === "string") setWhatsappVertaald(v => ({ ...v, [code]: vertaaldeTekst }));
     };
 
     const handleTranslate = async (code: string) => {
@@ -422,7 +431,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
     };
 
     const handleSaveGeneral = () => runSaveAction(
-        () => updateGeneralInfo(propName, hostName, phone, subtitle, headerImage, keyCode, staanplaats, campingEmail),
+        () => updateGeneralInfo(propName, hostName, phone, subtitle, headerImage, keyCode, staanplaats, campingEmail, whatsappTekst),
         "Algemene info succesvol opgeslagen!", "algemeen"
     );
 
@@ -528,7 +537,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
         setSaveMessage("⏳ Alles aan het opslaan...");
         // Na elkaar: elke actie leest en schrijft dezelfde sleutel, tegelijk zouden ze elkaars wijziging overschrijven.
         const results = [
-            await updateGeneralInfo(propName, hostName, phone, subtitle, headerImage, keyCode, staanplaats, campingEmail),
+            await updateGeneralInfo(propName, hostName, phone, subtitle, headerImage, keyCode, staanplaats, campingEmail, whatsappTekst),
             await updateInsights(insights),
             await updateVideos(videos),
             await updateOmgevingWithAi(omgeving, aiPrompt, aiMaxChars),
@@ -947,6 +956,19 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                                     {voy && <button type="button" onClick={() => { const k = kanaalNaam(voy.kanaal); setGastFilter(null); setKanaalFilter(kanaalFilter === k ? null : k); }} title={["Klik om te filteren op " + kanaalNaam(voy.kanaal), voy.babys ? `${voy.babys} baby${voy.babys > 1 ? "'s" : ""}: bedje klaarzetten` : "", voy.huisdieren ? `${voy.huisdieren} huisdier${voy.huisdieren > 1 ? "en" : ""}` : ""].filter(Boolean).join(" · ")} style={{ ...labelKnop, cursor: "pointer", backgroundColor: "#eef2f7", color: "#4a5a70", border: kanaalFilter === kanaalNaam(voy.kanaal) ? "1px solid #4a5a70" : "1px solid transparent" }}>{kanaalNaam(voy.kanaal)}{personen ? ` · ${personen} pers.` : ""}{voy.babys ? ` · 👶${voy.babys > 1 ? "×" + voy.babys : ""}` : ""}{voy.huisdieren ? " · 🐾" : ""}</button>}
                                                     {eerder.has(booking.id) && <button type="button" onClick={() => { setKanaalFilter(null); setAnnuleringFilter(false); setGastFilter(gastFilter === booking.id ? null : booking.id); }} title={"Klik voor alle verblijven van deze gast\n" + eerder.get(booking.id)!.map(e => `${e.guestName}: ${formatDatumNL(e.checkIn)} t/m ${formatDatumNL(e.checkOut)}`).join("\n")} style={{ ...labelKnop, cursor: "pointer", backgroundColor: "#ede9fe", color: "#5b21b6", border: gastFilter === booking.id ? "1px solid #5b21b6" : "1px solid transparent" }}>🔁 Was hier eerder · {eerder.get(booking.id)!.length === 1 ? formatDatumNL(eerder.get(booking.id)![0].checkIn).slice(3) : `${eerder.get(booking.id)!.length}×`}</button>}
                                                     {isGeannuleerd && <button type="button" onClick={() => { setGastFilter(null); setAnnuleringFilter(!annuleringFilter); }} title="Klik voor alle geannuleerde boekingen" style={{ ...labelKnop, cursor: "pointer", backgroundColor: "#fde8e6", color: "#a3352a", border: annuleringFilter ? "1px solid #a3352a" : "1px solid transparent" }}>Geannuleerd in Voyando</button>}
+                                                    {!isExpired && !isTestBooking && !isGeannuleerd && (() => {
+                                                        const nummer = waNummer(telefoonVan(booking));
+                                                        const tekst = berichtTekst(booking, whatsappSjabloon(booking.language, whatsappTekst, whatsappVertaald), shareUrl);
+                                                        const gestuurd = whatsappGestuurd[booking.id];
+                                                        const titel = (nummer ? `WhatsApp naar +${nummer}` : "Geen bruikbaar nummer: kies het contact in WhatsApp") + "\n\n" + tekst;
+                                                        return (
+                                                            <a href={waUrl(nummer, tekst)} target="_blank" rel="noreferrer" title={titel}
+                                                                onClick={() => { markeerWhatsapp(booking.id).then(r => { if (r.success && r.op) setWhatsappGestuurd(g => ({ ...g, [booking.id]: r.op! })); }); }}
+                                                                style={{ ...labelKnop, textDecoration: "none", backgroundColor: gestuurd ? "#f0f0f0" : "#25D366", color: gestuurd ? "#555" : "white", border: "1px solid transparent" }}>
+                                                                💬 {gestuurd ? `gestuurd ${new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", day: "2-digit", month: "2-digit" }).format(new Date(gestuurd))}` : "WhatsApp"}{!nummer && !gestuurd ? " ⚠" : ""}
+                                                            </a>
+                                                        );
+                                                    })()}
                                                     {afwijking && !isGeannuleerd && <button onClick={() => handleNeemOver(booking)} title="Klik om de datums uit Voyando over te nemen" style={{ ...labelKnop, backgroundColor: "#fef3c7", color: "#92400e", border: "1px solid #f0d58a" }}>⚠ Voyando: {formatDatumNL(voy.checkIn)} t/m {formatDatumNL(voy.checkOut)} · neem over</button>}
                                                     <a href={shareUrl} target="_blank" rel="noreferrer" title={shareUrl} style={{ marginLeft: "auto", fontSize: "0.78rem", color: isExpired ? "#bbb" : "#4A5D23", textDecoration: isExpired ? "line-through" : "none", whiteSpace: "nowrap" }}>/b/{booking.id} ↗</a>
                                                 </div>
@@ -1099,6 +1121,11 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                             <input type="email" value={campingEmail} onChange={e => setCampingEmail(e.target.value)} style={{ width: "100%", padding: "10px", borderRadius: "6px", border: "1px solid #ccc" }} />
                                         </div>
                                     </div>
+                                </div>
+                                <div style={{ borderTop: "1px solid #eee", paddingTop: "15px" }}>
+                                    <label style={{ display: "block", fontSize: "0.9rem", color: "#555", marginBottom: "5px" }}>💬 WhatsApp-bericht aan de gast</label>
+                                    <textarea value={whatsappTekst} onChange={e => setWhatsappTekst(e.target.value)} rows={4} placeholder={STANDAARD_WHATSAPP_TEKST} style={{ width: "100%", padding: "10px", borderRadius: "6px", border: "1px solid #ccc", fontFamily: "inherit", fontSize: "0.9rem", resize: "vertical" }} />
+                                    <p style={{ fontSize: "0.8rem", color: "#888", margin: "4px 0 0" }}>Gaat mee met de knop 💬 WhatsApp bij een boeking. Leeg = de grijze voorbeeldtekst. Plaatshouders: <code>@voornaam</code>, <code>@naamgast</code>, <code>@link</code> (link naar de app van de gast), <code>@aankomst</code>, <code>@vertrek</code>. Andere talen komen uit de vertaalknop: na een wijziging opnieuw vertalen.</p>
                                 </div>
                                 <button onClick={handleSaveGeneral} disabled={isSaving} style={{ alignSelf: "flex-end", backgroundColor: "#333", color: "white", padding: "10px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontWeight: "bold" }}>Opslaan</button>
                             </div>

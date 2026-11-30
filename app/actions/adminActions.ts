@@ -53,7 +53,7 @@ export async function fetchAdminData() {
 }
 
 // Batched save: General info + header image in ONE write instead of TWO
-export async function updateGeneralInfo(name: string, hostName: string, phone: string, subtitle: string, headerImage: string, keyCode: string = "", staanplaats: string = "", campingEmail: string = "") {
+export async function updateGeneralInfo(name: string, hostName: string, phone: string, subtitle: string, headerImage: string, keyCode: string = "", staanplaats: string = "", campingEmail: string = "", whatsappTekst: string = "") {
     noStore();
     if (!(await isBeheer())) return NIET_INGELOGD;
     const appData = await getAppDataFresh();
@@ -67,8 +67,26 @@ export async function updateGeneralInfo(name: string, hostName: string, phone: s
     (updatedData.property as any).keyCode = keyCode;
     (updatedData.property as any).staanplaats = staanplaats;
     (updatedData.property as any).campingEmail = campingEmail;
+    (updatedData.property as any).whatsappTekst = whatsappTekst;
 
     return await saveToKV(updatedData);
+}
+
+// Wanneer Kitty de WhatsApp-herinnering per boeking opende. Eigen sleutel, los van veluwe_app_data.
+const WHATSAPP_SLEUTEL = "whatsapp:herinnering";
+
+export async function leesWhatsappHerinneringen(): Promise<Record<string, string>> {
+    noStore();
+    if (!(await isBeheer())) return {};
+    return (await getKV().hgetall<Record<string, string>>(WHATSAPP_SLEUTEL)) || {};
+}
+
+export async function markeerWhatsapp(bookingId: string): Promise<{ success: boolean; op?: string }> {
+    noStore();
+    if (!(await isBeheer())) return { success: false };
+    const op = new Date().toISOString();
+    await getKV().hset(WHATSAPP_SLEUTEL, { [bookingId]: op });
+    return { success: true, op };
 }
 
 export async function updateExpiredPageContent(content: string) {
