@@ -965,7 +965,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                                         return (
                                                             <a href={waUrl(nummer, tekst, !isMobiel)} {...(isMobiel ? { target: "_blank", rel: "noreferrer" } : {})} title={titel}
                                                                 onClick={() => { navigator.clipboard?.writeText(tekst).catch(() => {}); markeerWhatsapp(booking.id).then(r => { if (r.success && r.op) setWhatsappGestuurd(g => ({ ...g, [booking.id]: r.op! })); }); }}
-                                                                style={{ ...labelKnop, textDecoration: "none", backgroundColor: gestuurd ? "#f0f0f0" : "#25D366", color: gestuurd ? "#555" : "white", border: "1px solid transparent" }}>
+                                                                style={{ ...labelKnop, textDecoration: "none", backgroundColor: gestuurd ? "#f0f0f0" : nummer ? "#25D366" : "#c62828", color: gestuurd ? "#555" : "white", border: "1px solid transparent" }}>
                                                                 💬 {gestuurd ? `gestuurd ${new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", day: "2-digit", month: "2-digit" }).format(new Date(gestuurd))}` : "WhatsApp"}{!nummer && !gestuurd ? " ⚠" : ""}
                                                             </a>
                                                         );
