@@ -131,7 +131,7 @@ export default async function BookingLayout({
         language: language,
         keyCode: (translatedAppData?.property as any)?.keyCode || '',
         nachtregistratie: (testBooking as any).nachtregistratie || undefined,
-        voorinvulling: voorinvulling(testBooking) || undefined,
+        voorinvulling: voorinvulling(testBooking, appData.property?.host?.phone) || undefined,
     };
 
     const finalAppData = toClientAppData(translatedAppData);

@@ -223,7 +223,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
     useEffect(() => { if (geladen) setOpgeslagen(huidigRef.current); }, [geladen]);
     const markeerOpgeslagen = (...delen: string[]) => setOpgeslagen(o => o ? { ...o, ...Object.fromEntries(delen.map(d => [d, huidigRef.current[d]])) } : o);
     const nietOpgeslagen = !!opgeslagen && Object.keys(huidig).some(k => huidig[k] !== opgeslagen[k]);
-    const eerder = useMemo(() => eerdereVerblijven(bookings), [bookings]);
+    const eerder = useMemo(() => eerdereVerblijven(bookings, phone), [bookings, phone]);
     const verblijvenVanGast = useMemo(() => {
         if (!gastFilter) return null;
         const ids = new Set([gastFilter, ...(eerder.get(gastFilter) || []).map((e: any) => e.id)]);
@@ -957,7 +957,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                                     {eerder.has(booking.id) && <button type="button" onClick={() => { setKanaalFilter(null); setAnnuleringFilter(false); setGastFilter(gastFilter === booking.id ? null : booking.id); }} title={"Klik voor alle verblijven van deze gast\n" + eerder.get(booking.id)!.map(e => `${e.guestName}: ${formatDatumNL(e.checkIn)} t/m ${formatDatumNL(e.checkOut)}`).join("\n")} style={{ ...labelKnop, cursor: "pointer", backgroundColor: "#ede9fe", color: "#5b21b6", border: gastFilter === booking.id ? "1px solid #5b21b6" : "1px solid transparent" }}>🔁 Was hier eerder · {eerder.get(booking.id)!.length === 1 ? formatDatumNL(eerder.get(booking.id)![0].checkIn).slice(3) : `${eerder.get(booking.id)!.length}×`}</button>}
                                                     {isGeannuleerd && <button type="button" onClick={() => { setGastFilter(null); setAnnuleringFilter(!annuleringFilter); }} title="Klik voor alle geannuleerde boekingen" style={{ ...labelKnop, cursor: "pointer", backgroundColor: "#fde8e6", color: "#a3352a", border: annuleringFilter ? "1px solid #a3352a" : "1px solid transparent" }}>Geannuleerd in Voyando</button>}
                                                     {!isExpired && !isTestBooking && !isGeannuleerd && (() => {
-                                                        const nummer = waNummer(telefoonVan(booking));
+                                                        const nummer = waNummer(telefoonVan(booking, phone));
                                                         const isMobiel = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
                                                         const tekst = berichtTekst(booking, whatsappSjabloon(booking.language, whatsappTekst, whatsappVertaald), shareUrl);
                                                         const gestuurd = whatsappGestuurd[booking.id];
@@ -1002,6 +1002,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                                         booking={booking as any}
                                                         onSaved={refreshBookings}
                                                         setToast={setSaveMessage}
+                                                        eigenNummer={phone}
                                                     />
                                                 )}
                                                 {isSchoonmaakOpen && schoonmaak && (

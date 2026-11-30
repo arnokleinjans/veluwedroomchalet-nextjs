@@ -1,13 +1,12 @@
 import { parseTemplateString } from "./templateParser";
+import { isEigenNummer } from "./voyandoKern";
 
 export const STANDAARD_WHATSAPP_TEKST =
     "Hoi @voornaam, morgen komen jullie naar het Veluwe Droomchalet. Alles voor jullie verblijf staat in de app: inchecken, wifi en tips voor de omgeving. @link Tot morgen!";
 
-export function telefoonVan(booking: any): string {
-    const uitFormulier = String(booking?.nachtregistratie?.telefoon || "").trim();
-    if (/\d/.test(uitFormulier)) return uitFormulier;
-    const uitVoyando = String(booking?.voyando?.telefoon || "").trim();
-    return /\d/.test(uitVoyando) ? uitVoyando : "";
+export function telefoonVan(booking: any, eigenNummer?: string): string {
+    const bruikbaar = (t: any) => { const s = String(t || "").trim(); return /\d/.test(s) && !isEigenNummer(s, eigenNummer) ? s : ""; };
+    return bruikbaar(booking?.nachtregistratie?.telefoon) || bruikbaar(booking?.voyando?.telefoon);
 }
 
 // Internationaal nummer zonder +, zoals wa.me het wil. Een buitenlands nummer zonder

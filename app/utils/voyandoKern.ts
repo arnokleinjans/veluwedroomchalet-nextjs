@@ -270,28 +270,35 @@ export function voegSamen(bestaand: any[], voyando: VoyandoBoeking[], gasten: Ma
     return { bookings, gewijzigd, rapport, geannuleerd };
 }
 
+// Kitty zet bij directe boekingen soms het nummer van het chalet zelf in Voyando. Dat nummer is nooit van de gast.
+export function isEigenNummer(tel: any, eigenNummer?: string): boolean {
+    const k = telKern(tel);
+    return !!eigenNummer && k.length === 9 && k === telKern(eigenNummer);
+}
+
 // Voorinvulling van een nog lege nachtregistratie met wat Voyando al weet. Een ingevuld formulier blijft zoals het is.
-export function voorinvulling(b: any): { aantalPersonen: number; telefoon: string; email: string } | null {
+export function voorinvulling(b: any, eigenNummer?: string): { aantalPersonen: number; telefoon: string; email: string } | null {
     const m: VoyandoMoment | undefined = b?.voyando;
     if (!m || b.nachtregistratie) return null;
-    return { aantalPersonen: (m.volwassenen || 0) + (m.kinderen || 0) + (m.babys || 0), telefoon: /\d/.test(m.telefoon || "") ? m.telefoon! : "", email: echteMail(m.email) };
+    const tel = /\d/.test(m.telefoon || "") && !isEigenNummer(m.telefoon, eigenNummer) ? m.telefoon! : "";
+    return { aantalPersonen: (m.volwassenen || 0) + (m.kinderen || 0) + (m.babys || 0), telefoon: tel, email: echteMail(m.email) };
 }
 
 const telKern = (t: any) => String(t || "").replace(/\D/g, "").slice(-9);
 const naamKern = (n: any) => String(n || "").toLowerCase().replace(/[^a-zà-ÿ ]/g, " ").replace(/\s+/g, " ").trim();
 
-function kenmerken(b: any) {
-    const tel = [b.voyando?.telefoon, b.nachtregistratie?.telefoon].map(telKern).filter(t => t.length === 9);
+function kenmerken(b: any, eigenNummer?: string) {
+    const tel = [b.voyando?.telefoon, b.nachtregistratie?.telefoon].map(telKern).filter(t => t.length === 9 && !isEigenNummer(t, eigenNummer));
     const mail = [b.voyando?.email, b.nachtregistratie?.email].map(echteMail).filter(Boolean);
     const naam = [b.voyando?.naam, b.nachtregistratie?.huurderNaam, b.guestName].map(naamKern).filter(n => n.split(" ").length >= 2);
     return { tel, mail, naam };
 }
 
 // Eerdere verblijven van dezelfde gast: zelfde telefoonnummer, e-mailadres of volledige naam.
-// Een nummer dat bij drie of meer verschillende namen staat (dat van de verhuurder zelf) zegt niets en telt niet mee.
-export function eerdereVerblijven(bookings: any[]): Map<string, any[]> {
+// Het nummer van het chalet zelf telt nooit mee, en een nummer dat bij drie of meer verschillende namen staat ook niet.
+export function eerdereVerblijven(bookings: any[], eigenNummer?: string): Map<string, any[]> {
     const echte = (bookings || []).filter(b => !b.isTest && !b.geannuleerd && b.checkIn && b.checkOut);
-    const metKenmerken = echte.map(b => ({ b, k: kenmerken(b) }));
+    const metKenmerken = echte.map(b => ({ b, k: kenmerken(b, eigenNummer) }));
     const namenPerTel = new Map<string, Set<string>>();
     for (const { b, k } of metKenmerken) for (const t of k.tel) {
         if (!namenPerTel.has(t)) namenPerTel.set(t, new Set());

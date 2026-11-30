@@ -17,13 +17,14 @@ const labelStyle: React.CSSProperties = { display: "block", fontSize: "0.78rem",
 
 type Booking = { id: string, guestName: string, checkIn: string, checkOut: string, nachtregistratie?: any };
 
-export default function NachtregistratieAdminPanel({ booking, onSaved, setToast }: {
+export default function NachtregistratieAdminPanel({ booking, onSaved, setToast, eigenNummer }: {
     booking: Booking,
+    eigenNummer?: string,
     onSaved: () => Promise<void>,
     setToast: (msg: string) => void,
 }) {
     const reg = booking.nachtregistratie;
-    const voor = voorinvulling(booking);
+    const voor = voorinvulling(booking, eigenNummer);
     const [betaalwijze, setBetaalwijze] = useState<string>(reg?.betaalwijze || "receptie");
     const [huurderNaam, setHuurderNaam] = useState(reg?.huurderNaam || booking.guestName);
     const [adres, setAdres] = useState(reg?.adres || "");
