@@ -960,10 +960,10 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                                         const nummer = waNummer(telefoonVan(booking));
                                                         const tekst = berichtTekst(booking, whatsappSjabloon(booking.language, whatsappTekst, whatsappVertaald), shareUrl);
                                                         const gestuurd = whatsappGestuurd[booking.id];
-                                                        const titel = (nummer ? `WhatsApp naar +${nummer}` : "Geen bruikbaar nummer: kies het contact in WhatsApp") + "\n\n" + tekst;
+                                                        const titel = (nummer ? `WhatsApp naar +${nummer}` : "Geen bruikbaar nummer: kies het contact in WhatsApp en plak de tekst (staat na de klik op het klembord)") + "\n\n" + tekst;
                                                         return (
                                                             <a href={waUrl(nummer, tekst)} target="_blank" rel="noreferrer" title={titel}
-                                                                onClick={() => { markeerWhatsapp(booking.id).then(r => { if (r.success && r.op) setWhatsappGestuurd(g => ({ ...g, [booking.id]: r.op! })); }); }}
+                                                                onClick={() => { navigator.clipboard?.writeText(tekst).catch(() => {}); markeerWhatsapp(booking.id).then(r => { if (r.success && r.op) setWhatsappGestuurd(g => ({ ...g, [booking.id]: r.op! })); }); }}
                                                                 style={{ ...labelKnop, textDecoration: "none", backgroundColor: gestuurd ? "#f0f0f0" : "#25D366", color: gestuurd ? "#555" : "white", border: "1px solid transparent" }}>
                                                                 💬 {gestuurd ? `gestuurd ${new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", day: "2-digit", month: "2-digit" }).format(new Date(gestuurd))}` : "WhatsApp"}{!nummer && !gestuurd ? " ⚠" : ""}
                                                             </a>
