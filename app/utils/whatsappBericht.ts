@@ -38,6 +38,9 @@ export function berichtTekst(booking: any, sjabloon: string, link: string): stri
     return parseTemplateString(metEigen, booking);
 }
 
-export function waUrl(nummer: string, tekst: string): string {
-    return `https://wa.me/${nummer}?text=${encodeURIComponent(tekst)}`;
+// Op een computer opent whatsapp:// de app direct, zonder de tussenpagina van wa.me.
+export function waUrl(nummer: string, tekst: string, rechtstreeks = false): string {
+    const t = encodeURIComponent(tekst);
+    if (rechtstreeks) return `whatsapp://send?${nummer ? `phone=${nummer}&` : ""}text=${t}`;
+    return `https://wa.me/${nummer}?text=${t}`;
 }

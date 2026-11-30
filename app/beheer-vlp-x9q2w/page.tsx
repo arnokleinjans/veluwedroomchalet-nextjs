@@ -958,11 +958,12 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                                     {isGeannuleerd && <button type="button" onClick={() => { setGastFilter(null); setAnnuleringFilter(!annuleringFilter); }} title="Klik voor alle geannuleerde boekingen" style={{ ...labelKnop, cursor: "pointer", backgroundColor: "#fde8e6", color: "#a3352a", border: annuleringFilter ? "1px solid #a3352a" : "1px solid transparent" }}>Geannuleerd in Voyando</button>}
                                                     {!isExpired && !isTestBooking && !isGeannuleerd && (() => {
                                                         const nummer = waNummer(telefoonVan(booking));
+                                                        const isMobiel = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
                                                         const tekst = berichtTekst(booking, whatsappSjabloon(booking.language, whatsappTekst, whatsappVertaald), shareUrl);
                                                         const gestuurd = whatsappGestuurd[booking.id];
                                                         const titel = (nummer ? `WhatsApp naar +${nummer}` : "Geen bruikbaar nummer: kies het contact in WhatsApp en plak de tekst (staat na de klik op het klembord)") + "\n\n" + tekst;
                                                         return (
-                                                            <a href={waUrl(nummer, tekst)} target="_blank" rel="noreferrer" title={titel}
+                                                            <a href={waUrl(nummer, tekst, !isMobiel)} {...(isMobiel ? { target: "_blank", rel: "noreferrer" } : {})} title={titel}
                                                                 onClick={() => { navigator.clipboard?.writeText(tekst).catch(() => {}); markeerWhatsapp(booking.id).then(r => { if (r.success && r.op) setWhatsappGestuurd(g => ({ ...g, [booking.id]: r.op! })); }); }}
                                                                 style={{ ...labelKnop, textDecoration: "none", backgroundColor: gestuurd ? "#f0f0f0" : "#25D366", color: gestuurd ? "#555" : "white", border: "1px solid transparent" }}>
                                                                 💬 {gestuurd ? `gestuurd ${new Intl.DateTimeFormat("nl-NL", { timeZone: "Europe/Amsterdam", day: "2-digit", month: "2-digit" }).format(new Date(gestuurd))}` : "WhatsApp"}{!nummer && !gestuurd ? " ⚠" : ""}
