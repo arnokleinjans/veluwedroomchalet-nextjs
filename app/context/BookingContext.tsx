@@ -18,6 +18,7 @@ export type NachtregistratieData = {
     opmerkingen?: string;
     ingevuldOp?: string;
     verstuurdOp?: string;
+    akkoordOp?: string;
 };
 
 export type BookingInfo = {

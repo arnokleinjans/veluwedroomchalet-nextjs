@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { t } from "../utils/translations";
 import { berekenNachten, TARIEF_EERSTE_NACHT, TARIEF_VOLGENDE_NACHT, formatBedrag, formatDatumNL } from "../utils/toeristenbelasting";
 import type { NachtregistratieData } from "../context/BookingContext";
@@ -35,7 +36,8 @@ const labelStyle: React.CSSProperties = {
 
 export default function NachtregistratieForm({ bookingId, guestName, checkIn, checkOut, lang, registratie, voorinvulling }: Props) {
     const [reg, setReg] = useState<NachtregistratieData | null>(registratie || null);
-    const [locked, setLocked] = useState(!!registratie);
+    const akkoordNodig = !!registratie && registratie.status !== "verstuurd" && !registratie.akkoordOp;
+    const [locked, setLocked] = useState(!!registratie && !akkoordNodig);
     const [betaalwijze, setBetaalwijze] = useState<string>(registratie?.betaalwijze || "");
     const [huurderNaam, setHuurderNaam] = useState(registratie?.huurderNaam || guestName);
     const [adres, setAdres] = useState(registratie?.adres || "");
@@ -44,6 +46,9 @@ export default function NachtregistratieForm({ bookingId, guestName, checkIn, ch
     const [telefoon, setTelefoon] = useState(registratie?.telefoon || voorinvulling?.telefoon || "");
     const [email, setEmail] = useState(registratie?.email || voorinvulling?.email || "");
     const [aantalPersonen, setAantalPersonen] = useState(registratie?.aantalPersonen ? String(registratie.aantalPersonen) : voorinvulling?.aantalPersonen ? String(voorinvulling.aantalPersonen) : "");
+    const [akkoordRecreatief, setAkkoordRecreatief] = useState(!!registratie?.akkoordOp);
+    const [akkoordVoorwaarden, setAkkoordVoorwaarden] = useState(!!registratie?.akkoordOp);
+    const [popup, setPopup] = useState<{ soort: "rules" | "conditions"; html?: string; fout?: boolean } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState("");
     const [justSaved, setJustSaved] = useState(false);
@@ -63,13 +68,14 @@ export default function NachtregistratieForm({ bookingId, guestName, checkIn, ch
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(t("nr_err_email", lang)); return; }
         const personen = parseInt(aantalPersonen, 10);
         if (!Number.isInteger(personen) || personen < 1) { setError(t("nr_err_personen", lang)); return; }
+        if (!akkoordRecreatief || !akkoordVoorwaarden) { setError(t("nr_err_akkoord", lang)); return; }
 
         setIsSaving(true);
         try {
             const res = await fetch("/api/nachtregistratie", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ bookingId, betaalwijze, huurderNaam, adres, postcode, woonplaats, telefoon, email, aantalPersonen: personen }),
+                body: JSON.stringify({ bookingId, betaalwijze, huurderNaam, adres, postcode, woonplaats, telefoon, email, aantalPersonen: personen, akkoordRecreatief, akkoordVoorwaarden }),
             });
             const data = await res.json();
             if (!res.ok) {
@@ -85,6 +91,29 @@ export default function NachtregistratieForm({ bookingId, guestName, checkIn, ch
         setIsSaving(false);
     };
 
+    const openTekst = async (soort: "rules" | "conditions") => {
+        setPopup({ soort });
+        try {
+            const res = await fetch(`/api/voorwaarden?soort=${soort}&taal=${encodeURIComponent(lang)}`);
+            const data = await res.json();
+            setPopup(p => p?.soort === soort ? (res.ok && data.html ? { soort, html: data.html } : { soort, fout: true }) : p);
+        } catch {
+            setPopup(p => p?.soort === soort ? { soort, fout: true } : p);
+        }
+    };
+
+    const voyandoTaal = ["nl", "en", "de", "fr", "it"].includes(lang) ? lang : "nl";
+    const voyandoDatum = (iso: string) => iso.split("-").reverse().join("-");
+    const boekingspagina = `https://boeken.veluwedroomchalet.nl/${voyandoTaal}/book/?checkin=${voyandoDatum(checkIn)}&checkout=${voyandoDatum(checkOut)}&adults=2&kids=0&babies=0&pets=0`;
+    const linkStijl: React.CSSProperties = { color: "var(--primary-color, #4A5D23)", textDecoration: "underline", background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer", pointerEvents: "auto" };
+
+    const voorwaardenZin = t("nr_akkoord_voorwaarden", lang).split(/(\{privacy\}|\{huisregels\}|\{voorwaarden\})/).map((deel, i) => {
+        if (deel === "{privacy}") return <a key={i} href={`https://boeken.veluwedroomchalet.nl/${voyandoTaal}/privacy/`} target="_blank" rel="noopener noreferrer" style={linkStijl}>{t("nr_privacy", lang)}</a>;
+        if (deel === "{huisregels}") return <button key={i} type="button" onClick={e => { e.preventDefault(); openTekst("rules"); }} style={linkStijl}>{t("nr_huisregels", lang)}</button>;
+        if (deel === "{voorwaarden}") return <button key={i} type="button" onClick={e => { e.preventDefault(); openTekst("conditions"); }} style={linkStijl}>{t("nr_voorwaarden", lang)}</button>;
+        return deel;
+    });
+
     return (
         <div className="card card-glass" style={{ display: "block", padding: "28px", maxWidth: "560px", margin: "0 auto", opacity: 1 }}>
             <h2 style={{ fontFamily: "var(--font-lora), 'Lora', serif", fontSize: "1.5rem", color: "var(--primary-color, #4A5D23)", marginBottom: "6px" }}>
@@ -97,6 +126,11 @@ export default function NachtregistratieForm({ bookingId, guestName, checkIn, ch
             {verstuurd && (
                 <div style={{ backgroundColor: "#eef4e8", border: "1px solid #4A5D23", borderRadius: "10px", padding: "14px", marginBottom: "20px", fontSize: "0.92rem", color: "#2C3E2D" }}>
                     ✅ {t("nr_verstuurd_melding", lang)}
+                </div>
+            )}
+            {akkoordNodig && !reg?.akkoordOp && !locked && (
+                <div style={{ backgroundColor: "#fdf6e3", border: "1px solid #e0c97a", borderRadius: "10px", padding: "14px", marginBottom: "20px", fontSize: "0.92rem", color: "#2C3E2D" }}>
+                    {t("nr_akkoord_nodig", lang)}
                 </div>
             )}
             {locked && !verstuurd && (
@@ -180,6 +214,45 @@ export default function NachtregistratieForm({ bookingId, guestName, checkIn, ch
                     <span>{t("nr_kosten_totaal", lang)} ({nachten} {t("nr_nachten", lang)})</span><span>{formatBedrag(bedrag)}</span>
                 </div>
             </div>
+
+            {!(verstuurd && !reg?.akkoordOp) && <div style={{ marginTop: "20px", display: "flex", flexDirection: "column", gap: "12px", fontSize: "0.92rem", color: "#2C3E2D", lineHeight: 1.45 }}>
+                <label style={{ display: "flex", gap: "10px", alignItems: "flex-start", cursor: disabled ? "default" : "pointer", opacity: locked ? 0.7 : 1 }}>
+                    <input type="checkbox" checked={akkoordRecreatief} onChange={e => setAkkoordRecreatief(e.target.checked)} disabled={disabled} style={{ marginTop: "3px", width: "18px", height: "18px", flexShrink: 0 }} />
+                    <span>{t("nr_akkoord_recreatief", lang)} *</span>
+                </label>
+                <label style={{ display: "flex", gap: "10px", alignItems: "flex-start", cursor: disabled ? "default" : "pointer", opacity: locked ? 0.7 : 1 }}>
+                    <input type="checkbox" checked={akkoordVoorwaarden} onChange={e => setAkkoordVoorwaarden(e.target.checked)} disabled={disabled} style={{ marginTop: "3px", width: "18px", height: "18px", flexShrink: 0 }} />
+                    <span>{voorwaardenZin} *</span>
+                </label>
+            </div>}
+
+            {popup && typeof document !== "undefined" && createPortal(
+                <div onClick={() => setPopup(null)} style={{ position: "fixed", inset: 0, zIndex: 10050, backgroundColor: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }}>
+                    <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" style={{ backgroundColor: "white", borderRadius: "14px", maxWidth: "720px", width: "100%", maxHeight: "85dvh", display: "flex", flexDirection: "column", overflow: "hidden", fontFamily: "'Nunito', sans-serif" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 18px", borderBottom: "1px solid #eee" }}>
+                            <strong style={{ fontFamily: "var(--font-lora), 'Lora', serif", fontSize: "1.15rem", color: "var(--primary-color, #4A5D23)" }}>
+                                {t(popup.soort === "rules" ? "nr_huisregels" : "nr_voorwaarden", lang)}
+                            </strong>
+                            <button type="button" onClick={() => setPopup(null)} aria-label={t("nr_sluiten", lang)} style={{ background: "none", border: "none", fontSize: "1.4rem", cursor: "pointer", color: "#666" }}>×</button>
+                        </div>
+                        <div className="nr-voorwaarden-tekst" style={{ padding: "16px 18px", overflowY: "auto", fontSize: "0.92rem", color: "#333", lineHeight: 1.5 }}>
+                            {popup.html ? (
+                                <div dangerouslySetInnerHTML={{ __html: popup.html }} />
+                            ) : popup.fout ? (
+                                <p>{t("nr_tekst_mislukt", lang)} <a href={boekingspagina} target="_blank" rel="noopener noreferrer" style={linkStijl}>{t("nr_tekst_link", lang)}</a></p>
+                            ) : (
+                                <p>{t("nr_tekst_laden", lang)}</p>
+                            )}
+                        </div>
+                        <div style={{ padding: "12px 18px", borderTop: "1px solid #eee", textAlign: "right" }}>
+                            <button type="button" onClick={() => setPopup(null)} style={{ backgroundColor: "var(--primary-color, #4A5D23)", color: "white", border: "none", borderRadius: "10px", padding: "10px 20px", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+                                {t("nr_sluiten", lang)}
+                            </button>
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
 
             {error && (
                 <div style={{ marginTop: "16px", backgroundColor: "#fdecea", border: "1px solid #e6b3ac", borderRadius: "10px", padding: "12px", fontSize: "0.9rem", color: "#b3362a" }}>

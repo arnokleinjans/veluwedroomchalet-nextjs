@@ -129,6 +129,7 @@ export default function NachtregistratieAdminPanel({ booking, onSaved, setToast,
                 </label>
             </div>
 
+
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
                 <div style={{ flex: "2 1 180px" }}>
                     <label style={labelStyle}>Naam huurder</label>
@@ -181,6 +182,14 @@ export default function NachtregistratieAdminPanel({ booking, onSaved, setToast,
                 <label style={labelStyle}>Opmerkingen/Bijzonderheden (gaat mee naar de camping, gast ziet dit niet)</label>
                 <textarea value={opmerkingen} onChange={e => setOpmerkingen(e.target.value)} rows={2} style={{ ...veldStyle, resize: "vertical", fontFamily: "inherit" }} />
             </div>
+
+            {reg && (reg.akkoordOp || reg.status !== "verstuurd") && (
+                <div style={{ marginBottom: "12px", fontSize: "0.82rem", color: reg.akkoordOp ? "#2C3E2D" : "#b3362a" }}>
+                    {reg.akkoordOp
+                        ? `✅ Gast akkoord met recreatief verblijf, privacystatement, huisregels en boekingsvoorwaarden op ${new Date(reg.akkoordOp).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}`
+                        : "⚠ Geen akkoord van de gast vastgelegd. De gast ziet het formulier weer open en moet de vinkjes nog aanzetten."}
+                </div>
+            )}
 
             <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                 <button onClick={handleSave} disabled={isBusy} style={{ backgroundColor: "#e0e0e0", color: "#333", border: "none", borderRadius: "4px", padding: "8px 16px", cursor: "pointer", fontSize: "0.85rem", fontWeight: "bold" }}>

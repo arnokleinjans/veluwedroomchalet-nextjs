@@ -975,3 +975,12 @@ h3 {
   .beurt-rij > :nth-child(4) { margin-left: 22px; }
   .beurt-rij > :last-child { margin-left: auto; }
 }
+
+.nr-voorwaarden-tekst p { margin: 0 0 0.6em; }
+.nr-voorwaarden-tekst ul, .nr-voorwaarden-tekst ol { margin: 0 0 0.8em; padding-left: 1.3em; }
+.nr-voorwaarden-tekst ul { list-style: disc; }
+.nr-voorwaarden-tekst ol { list-style: decimal; }
+.nr-voorwaarden-tekst li { margin-bottom: 0.25em; }
+.nr-voorwaarden-tekst h1 { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.6em; color: inherit; }
+.nr-voorwaarden-tekst h2, .nr-voorwaarden-tekst h3, .nr-voorwaarden-tekst h4 { font-size: 1rem; font-weight: 700; margin: 1em 0 0.4em; color: inherit; }
+.nr-voorwaarden-tekst strong, .nr-voorwaarden-tekst b { font-weight: 700; }

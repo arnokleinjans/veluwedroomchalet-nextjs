@@ -38,6 +38,9 @@ export async function POST(req: Request) {
         if (!Number.isInteger(aantalPersonen) || aantalPersonen < 1 || aantalPersonen > 20) {
             return NextResponse.json({ error: "Vul een geldig aantal personen in." }, { status: 400 });
         }
+        if (body.akkoordRecreatief !== true || body.akkoordVoorwaarden !== true) {
+            return NextResponse.json({ error: "Vink beide verklaringen aan om het formulier op te slaan." }, { status: 400 });
+        }
 
         const appData = await getAppDataFresh();
         const booking = findBooking(appData.bookings as any[], bookingId);
@@ -65,6 +68,7 @@ export async function POST(req: Request) {
             vertrek: bestaand?.vertrek || booking.checkOut,
             bedrag: bestaand?.bedrag ?? berekenBedrag(booking.checkIn, booking.checkOut),
             ingevuldOp: new Date().toISOString(),
+            akkoordOp: new Date().toISOString(),
         };
 
         const updatedData = { ...appData } as any;

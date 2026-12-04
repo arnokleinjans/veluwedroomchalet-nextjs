@@ -87,6 +87,33 @@ export async function vulNachtregistratiePdf(
         });
     }
 
+    const vet = await doc.embedFont(StandardFonts.HelveticaBold);
+    const VERKLARING = { x: 26, y: 118, width: 535, size: 9, lineHeight: 11.5 };
+    page.drawText("Verklaring huurder", { x: VERKLARING.x, y: VERKLARING.y, size: 10, font: vet, color: TEKST_KLEUR });
+    let y = VERKLARING.y - 16;
+
+    if (reg.akkoordOp) {
+        const vinkje = (tekst: string) => {
+            page.drawRectangle({ x: VERKLARING.x, y: y - 1.5, width: 8, height: 8, borderColor: TEKST_KLEUR, borderWidth: 0.8 });
+            page.drawLine({ start: { x: VERKLARING.x + 1.5, y: y + 2.5 }, end: { x: VERKLARING.x + 3.5, y: y }, thickness: 1.2, color: TEKST_KLEUR });
+            page.drawLine({ start: { x: VERKLARING.x + 3.5, y: y }, end: { x: VERKLARING.x + 7, y: y + 6 }, thickness: 1.2, color: TEKST_KLEUR });
+            wrapText(tekst, font, VERKLARING.size, VERKLARING.width - 14).forEach(regel => {
+                schrijf(regel, VERKLARING.x + 14, y, VERKLARING.size);
+                y -= VERKLARING.lineHeight;
+            });
+            y -= 3;
+        };
+        vinkje("Ik ga ermee akkoord dat deze accommodatie vanwege lokale wetgeving uitsluitend gasten accepteert die voor recreatieve doeleinden verblijven.");
+        vinkje("Ik ga akkoord met het Privacystatement, de Huisregels en de Boekingsvoorwaarden van Veluwe Droom Chalet.");
+        const moment = new Date(reg.akkoordOp).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        wrapText(`Aangevinkt door ${reg.huurderNaam} in het online nachtregistratieformulier op ${moment}. Huisregels en Boekingsvoorwaarden staan op boeken.veluwedroomchalet.nl.`, font, 8, VERKLARING.width).forEach(regel => {
+            schrijf(regel, VERKLARING.x, y, 8);
+            y -= 10;
+        });
+    } else {
+        schrijf("Geen akkoord van de huurder vastgelegd in het online formulier.", VERKLARING.x, y, VERKLARING.size);
+    }
+
     // Alleen pagina 1 meesturen.
     while (doc.getPageCount() > 1) {
         doc.removePage(doc.getPageCount() - 1);

@@ -357,8 +357,10 @@ export async function adminUpdateNachtregistratie(bookingId: string, registratie
     const booking = updatedData.bookings.find((b: any) => b.id === bookingId);
     if (!booking) return { success: false, error: "Boeking niet gevonden." };
 
+    // Het akkoord geeft alleen de gast zelf; beheer kan het niet zetten of wissen.
+    const akkoordOp = booking.nachtregistratie?.akkoordOp;
     updatedData.bookings = updatedData.bookings.map((b: any) =>
-        b.id === bookingId ? { ...b, nachtregistratie: { ...registratie } } : b
+        b.id === bookingId ? { ...b, nachtregistratie: { ...registratie, akkoordOp } } : b
     );
 
     return await saveToKV(updatedData);
@@ -390,6 +392,7 @@ export async function verstuurNachtregistratie(bookingId: string, registratie: a
 
         const verzonden = {
             ...registratie,
+            akkoordOp: booking.nachtregistratie?.akkoordOp,
             status: 'verstuurd',
             verstuurdOp: new Date().toISOString(),
         };

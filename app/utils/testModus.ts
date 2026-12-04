@@ -83,6 +83,7 @@ export function pasTestKeuzeToe<T extends Record<string, any>>(booking: T, keuze
             vertrek: aangepast.checkOut,
             bedrag: 0,
             ingevuldOp: new Date().toISOString(),
+            akkoordOp: new Date().toISOString(),
             ...(keuze.nachtreg === "verstuurd" ? { verstuurdOp: new Date().toISOString() } : {}),
         };
     }
