@@ -292,6 +292,30 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
         };
     }, [isAuthenticated]);
 
+    // Link vanuit Eiland: ?boeking=<nummer> klapt die boeking open en scrolt ernaartoe. Alleen weergave; inloggen blijft nodig.
+    const [gemarkeerdId, setGemarkeerdId] = useState<string | null>(null);
+    useEffect(() => {
+        if (!isAuthenticated || !bookings.length) return;
+        const gevraagd = new URLSearchParams(window.location.search).get("boeking");
+        if (!gevraagd) return;
+        window.history.replaceState(null, "", window.location.pathname);
+        const b = bookings.find(x => x.id === gevraagd || String((x as any).voyando?.id ?? "") === gevraagd);
+        if (!b) return;
+        setGastFilter(null);
+        setKanaalFilter(null);
+        setAnnuleringFilter(false);
+        setBookingSearch("");
+        setBookingFilter(new Date(b.checkOut + "T12:00:00") < new Date() ? "verlopen" : "nieuw");
+        setExpandedRegId(b.id);
+        setExpandedSchoonmaakId(b.id);
+        setGemarkeerdId(b.id);
+        // Tweede keer: de secties eronder laden nog na en duwen de lijst dan weg.
+        const naar = () => document.getElementById(`boeking-${b.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(naar, 300);
+        setTimeout(naar, 1500);
+        setTimeout(() => setGemarkeerdId(null), 6000);
+    }, [isAuthenticated, bookings]);
+
     const toonMelding = (melding: string) => {
         setSaveMessage(melding);
         if (!melding.startsWith("⏳")) setTimeout(() => setSaveMessage(""), melding.startsWith("❌") || melding.startsWith("⚠️") ? 6000 : 3500);
@@ -900,7 +924,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
                                         const magWeg = !isTestBooking && (!voy || voy.status !== "accepted");
                                         const personen = voy ? (voy.volwassenen || 0) + (voy.kinderen || 0) : 0;
                                         return (
-                                            <div key={booking.id} style={{ padding: "12px", backgroundColor: isExpired && !isEditing ? "#fafafa" : "white", borderRadius: "8px", border: isEditing ? "1px solid #4A5D23" : isExpired ? "1px solid #e0e0e0" : "1px solid #eee", opacity: isExpired && !isEditing ? 0.75 : 1, transition: "opacity 0.2s" }}>
+                                            <div key={booking.id} id={`boeking-${booking.id}`} style={{ padding: "12px", backgroundColor: gemarkeerdId === booking.id ? "#f0f7e6" : isExpired && !isEditing ? "#fafafa" : "white", borderRadius: "8px", border: isEditing || gemarkeerdId === booking.id ? "1px solid #4A5D23" : isExpired ? "1px solid #e0e0e0" : "1px solid #eee", boxShadow: gemarkeerdId === booking.id ? "0 0 0 3px rgba(74,93,35,0.18)" : "none", opacity: isExpired && !isEditing && gemarkeerdId !== booking.id ? 0.75 : 1, transition: "opacity 0.2s, background-color 0.6s, box-shadow 0.6s", scrollMarginTop: "80px" }}>
                                                 {/* Rij 1: naam, periode en acties */}
                                                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                                                     <button
