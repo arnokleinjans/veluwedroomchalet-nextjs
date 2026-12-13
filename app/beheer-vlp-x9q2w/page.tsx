@@ -372,10 +372,20 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
         setPin("");
     };
 
+    // Na een nieuwe deploy kent een oud tabblad de serveracties niet meer: de aanroep gooit dan een fout in plaats van een antwoord te geven.
+    const veilig = async (actie: () => Promise<any>) => {
+        try {
+            return await actie();
+        } catch (e) {
+            console.error(e);
+            return { success: false, error: "Geen verbinding met de server. Herlaad de pagina (Cmd+Shift+R) en probeer het opnieuw." };
+        }
+    };
+
     const runSaveAction = async (actionFn: () => Promise<any>, successMsg: string, deel?: string) => {
         setIsSaving(true);
         setSaveMessage("⏳ Aan het opslaan...");
-        const res = await actionFn();
+        const res = await veilig(actionFn);
         setIsSaving(false);
         if (res.success) {
             if (deel) markeerOpgeslagen(deel);
@@ -561,12 +571,12 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
         setSaveMessage("⏳ Alles aan het opslaan...");
         // Na elkaar: elke actie leest en schrijft dezelfde sleutel, tegelijk zouden ze elkaars wijziging overschrijven.
         const results = [
-            await updateGeneralInfo(propName, hostName, phone, subtitle, headerImage, keyCode, staanplaats, campingEmail, whatsappTekst),
-            await updateInsights(insights),
-            await updateVideos(videos),
-            await updateOmgevingWithAi(omgeving, aiPrompt, aiMaxChars),
-            await updateChatbotContext(chatbotContext),
-            await updateExpiredPageContent(expiredPageContent),
+            await veilig(() => updateGeneralInfo(propName, hostName, phone, subtitle, headerImage, keyCode, staanplaats, campingEmail, whatsappTekst)),
+            await veilig(() => updateInsights(insights)),
+            await veilig(() => updateVideos(videos)),
+            await veilig(() => updateOmgevingWithAi(omgeving, aiPrompt, aiMaxChars)),
+            await veilig(() => updateChatbotContext(chatbotContext)),
+            await veilig(() => updateExpiredPageContent(expiredPageContent)),
         ];
         setIsSaving(false);
         if (results.every(r => r.success)) {
@@ -632,7 +642,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
         }
         setIsSaving(true);
         setSaveMessage("⏳ Bezig met toevoegen...");
-        const res = await addBooking(newGuestName, newCheckIn, newCheckOut, newLanguage, newBookingNumber);
+        const res = await veilig(() => addBooking(newGuestName, newCheckIn, newCheckOut, newLanguage, newBookingNumber));
         setIsSaving(false);
         if (res.success) {
             setSaveMessage("✅ Boeking toegevoegd!");
@@ -649,7 +659,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
         if (!editingId) return;
         setIsSaving(true);
         setSaveMessage("⏳ Opslaan...");
-        const res = await updateBooking(editingId, editValues.checkIn, editValues.checkOut, editValues.language, editValues.bookingNumber);
+        const res = await veilig(() => updateBooking(editingId, editValues.checkIn, editValues.checkOut, editValues.language, editValues.bookingNumber));
         setIsSaving(false);
         if (res.success) {
             setSaveMessage("✅ Opgeslagen!");
@@ -677,7 +687,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
 
     const handleTaal = async (booking: any, taal: string) => {
         setIsSaving(true);
-        const res = await updateBooking(booking.id, booking.checkIn, booking.checkOut, taal);
+        const res = await veilig(() => updateBooking(booking.id, booking.checkIn, booking.checkOut, taal));
         setIsSaving(false);
         if (res.success) {
             await refreshBookings();
@@ -696,7 +706,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
             variant: "primary",
             onConfirm: async () => {
                 setDialog(null);
-                const res = await neemDatumsOverVanVoyando(booking.id);
+                const res = await veilig(() => neemDatumsOverVanVoyando(booking.id));
                 if (res.success) {
                     await refreshBookings();
                     toonMelding("✅ Datums overgenomen uit Voyando.");
@@ -710,7 +720,7 @@ Houd het kort (max 200 woorden), uitnodigend en informatief. Schrijf in het Nede
     const doRemoveBooking = async (id: string) => {
         setIsSaving(true);
         setSaveMessage("⏳ Aan het verwijderen...");
-        const res = await removeBooking(id);
+        const res = await veilig(() => removeBooking(id));
         setIsSaving(false);
         if (res.success) {
             await refreshBookings();
